@@ -61,6 +61,8 @@
     return Object.prototype.hasOwnProperty.call(b, '_overig') ? b._overig : null;
   }
 
+  function heeftRekening(a, rekening) { return !rekening || a.rekeningen.indexOf(rekening) !== -1; }
+
   // Samengesteld (geometrisch) gemiddelde per jaar over 2021-2025, alleen als alle vijf jaren bekend zijn.
   function gemiddeldRendement(f) {
     if (!f.rendement) return null;
@@ -125,11 +127,13 @@
     if (flt.esg === 'ja' && f.esgUitsluitingen !== true) return false;
     if (flt.uitkering && uitkeringGroep(f) !== flt.uitkering) return false;
     if (flt.kosten && !(f.ter !== null && f.ter <= Number(flt.kosten) + 1e-9)) return false;
-    if (flt.rekening === 'pensioen') {
-      var ok = aanbieders.some(function (a) { return a.rekeningen.indexOf('pensioen') !== -1 && isBeschikbaar(a.id, f.isin) === true; });
+    // Rekeningtype en aanbieder samen: dezelfde aanbieder moet het rekeningtype hebben én het fonds verkopen.
+    if (flt.rekening || flt.aanbieder) {
+      var ok = aanbieders.some(function (a) {
+        return (!flt.aanbieder || a.id === flt.aanbieder) && heeftRekening(a, flt.rekening) && isBeschikbaar(a.id, f.isin) === true;
+      });
       if (!ok) return false;
     }
-    if (flt.aanbieder && isBeschikbaar(flt.aanbieder, f.isin) !== true) return false;
     return true;
   }
 
@@ -196,7 +200,9 @@
     box.appendChild(el('h4', { text: 'Waar te koop' }));
     var lijst = el('ul');
     var onbekend = 0;
+    var rekening = $('f-rekening').value;
     aanbieders.forEach(function (a) {
+      if (!heeftRekening(a, rekening)) return;
       var st = isBeschikbaar(a.id, f.isin);
       if (st === null) { onbekend++; return; }
       if (st !== true) return;
